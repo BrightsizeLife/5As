@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Test output
+coverage/
+
+# Secrets — never commit these.
+# The AI provider key is a server-side secret. If it reaches the repository it
+# is compromised, because anyone who can read the repo can read the key.
+.env
+.env.local
+.env*.local
+firebase-service-account*.json
+
+# Editor / OS noise
+.DS_Store
+.vscode/
+.idea/
+*.log
