@@ -171,6 +171,8 @@ export const studyResultSchema = z.discriminatedUnion('kind', [
   proportionResultSchema,
 ]);
 
+export type StudyResult = z.infer<typeof studyResultSchema>;
+
 export const appraisalSchema = z.object({
   grade: qualityGradeSchema,
   applicability: applicabilitySchema,

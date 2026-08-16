@@ -111,6 +111,13 @@ export interface PooledEvidence {
   /** The final belief: quality-weighted, disagreement-widened, predictive. */
   belief: Distribution;
   summary: DistributionSummary;
+  /**
+   * What was believed before any of this evidence was folded in — the
+   * weakly-informative starting point, or a belief carried from a previous
+   * cycle. The Prior Studio animates forward from here, so the user watches
+   * their prior being built rather than being handed one.
+   */
+  startingBelief: Distribution;
   /** The belief before the disagreement adjustment, kept so the UI can show both. */
   beforeDisagreement: Distribution;
   steps: PoolingStep[];
@@ -318,6 +325,7 @@ export function poolEvidence(
   return {
     belief: final,
     summary: summarise(final),
+    startingBelief,
     beforeDisagreement,
     steps,
     excluded,

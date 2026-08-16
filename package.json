@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:rules": "firebase emulators:exec --only firestore --project updraft-rules-test 'vitest run --config vitest.rules.config.ts'",
-    "verify": "npm run typecheck && npm run test"
+    "verify": "npm run typecheck && npm run test",
+    "test:e2e": "node scripts/e2e-cycle.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.0",
