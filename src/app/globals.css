@@ -1,0 +1,105 @@
+@import 'tailwindcss';
+
+/**
+ * ============================================================================
+ * DESIGN TOKENS
+ * ============================================================================
+ *
+ * Warm cream and sage. The palette is doing a job, not just being pleasant:
+ * this app asks people to sit with uncertainty and sometimes to conclude that
+ * something they hoped would work does not. A cold clinical interface makes
+ * that feel like a verdict. A warm one makes it feel like thinking.
+ *
+ * Three colours carry meaning and are never used decoratively:
+ *   --belief    the current belief curve
+ *   --prior     what was believed before (always shown behind, never alone)
+ *   --caution   uncertainty, warnings, anything the user must look at
+ */
+@theme {
+  --color-cream: #faf7f0;
+  --color-cream-deep: #f2ece0;
+  --color-surface: #ffffff;
+  --color-ink: #2c2a26;
+  --color-ink-soft: #5d574d;
+  --color-ink-faint: #8b8375;
+
+  --color-sage: #5f7a61;
+  --color-sage-deep: #465c48;
+  --color-sage-pale: #e4ebe3;
+
+  --color-belief: #5f7a61;
+  --color-prior: #b9b0a0;
+  --color-caution: #b8763e;
+  --color-caution-pale: #f7ecdf;
+  --color-danger: #a8453a;
+
+  --color-line: #e3dccd;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+}
+
+/**
+ * Dark mode follows the system setting. The same three meaning-carrying
+ * colours are lightened rather than swapped, so a curve does not change
+ * identity between themes.
+ */
+@media (prefers-color-scheme: dark) {
+  @theme {
+    --color-cream: #1a1815;
+    --color-cream-deep: #13110f;
+    --color-surface: #252220;
+    --color-ink: #ede9e2;
+    --color-ink-soft: #b3aca0;
+    --color-ink-faint: #837c70;
+
+    --color-sage: #8fae91;
+    --color-sage-deep: #a9c4ab;
+    --color-sage-pale: #2a332b;
+
+    --color-belief: #8fae91;
+    --color-prior: #6b6357;
+    --color-caution: #d99a5f;
+    --color-caution-pale: #33281c;
+    --color-danger: #d4736a;
+
+    --color-line: #3a352f;
+  }
+}
+
+html {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  /* Stops iOS inflating text in landscape, which breaks the chart labels. */
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  /* Room for the fixed stage bar at the bottom on a phone. */
+  padding-bottom: env(safe-area-inset-bottom);
+  line-height: 1.55;
+}
+
+/* Respect a user's request for less motion — the Prior Studio animates. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Visible focus, always. Keyboard users are users. */
+:focus-visible {
+  outline: 2px solid var(--color-sage);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Numbers in tables and stats line up. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
