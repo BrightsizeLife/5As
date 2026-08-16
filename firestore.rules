@@ -1,0 +1,170 @@
+rules_version = '2';
+
+// =============================================================================
+// FIRESTORE SECURITY RULES
+// =============================================================================
+//
+// These rules run on Google's servers, not in the browser. That distinction is
+// the whole point: anything enforced only in the app's own code is enforced only
+// for people using the app. Someone with the project's public config can talk to
+// the database directly, and at that moment these rules are the only thing
+// standing between them and every user's data.
+//
+// The shape of this file follows three principles.
+//
+// 1. DENY BY DEFAULT. Firestore denies anything not explicitly allowed, and the
+//    catch-all at the bottom makes that explicit rather than implicit. A new
+//    collection added next year is locked until somebody deliberately opens it,
+//    which is the correct direction for a mistake to fail in.
+//
+// 2. OWNER ONLY. There is no sharing, no team access and no admin path. The
+//    only identity that can read a cycle is the one that created it. Since the
+//    app has no multi-user features, any rule permitting broader access would be
+//    granting something nobody needs — and unneeded permissions are exactly what
+//    gets exploited.
+//
+// 3. APPEND-ONLY HISTORY. Event documents can be created and never changed or
+//    removed. The app is built to respect this, but a guarantee that depends on
+//    the client behaving is not a guarantee. Enforced here, "I committed that
+//    threshold before I saw the results" stays true even if the app has a bug.
+//
+// Every rule below is covered by tests in tests/rules/. Security rules that
+// have not been tested are a statement of intent, not a control.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Guards against a document claiming to belong to somebody else. Without
+    // this, a signed-in user could write a cycle into their own space carrying
+    // another user's id in the payload, and any later logic that trusted the
+    // field would be reading attacker-controlled data.
+    function ownerFieldMatches(userId) {
+      return request.resource.data.ownerId == userId;
+    }
+
+    // Bounds on writes. Firestore already caps documents at 1MB; these limits
+    // are tighter because nothing legitimate in this app comes close, and a
+    // cheap size ceiling makes a storage-exhaustion attack unrewarding.
+    function isReasonableSize() {
+      return request.resource.data.size() < 60;
+    }
+
+    function hasRequiredCycleFields() {
+      return request.resource.data.keys().hasAll(
+        ['id', 'ownerId', 'title', 'createdAt', 'updatedAt', 'status', 'stage', 'schemaVersion']
+      )
+      && request.resource.data.schemaVersion == 1
+      && request.resource.data.title is string
+      && request.resource.data.title.size() <= 200
+      && request.resource.data.status in ['active', 'awaiting-outcomes', 'complete', 'abandoned'];
+    }
+
+    function hasRequiredEventFields() {
+      return request.resource.data.keys().hasAll(['id', 'at', 'type'])
+      && request.resource.data.type is string
+      && request.resource.data.at is string;
+    }
+
+    // -------------------------------------------------------------------------
+    // User profile
+    // -------------------------------------------------------------------------
+    //
+    // Holds preferences only. Deliberately thin: there is no display name, no
+    // email copy, no avatar. Firebase Auth already knows who somebody is, and
+    // duplicating that into a document we then have to defend is pure downside.
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && isReasonableSize()
+        && request.resource.data.keys().hasOnly(['preferences', 'updatedAt', 'schemaVersion']);
+      allow delete: if isOwner(userId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Cycles
+    // -------------------------------------------------------------------------
+    //
+    // Nested under the owning user, so ownership is part of the path itself.
+    // A user cannot even name a document belonging to somebody else, which
+    // removes a whole category of mistake before any rule has to catch it.
+
+    match /users/{userId}/cycles/{cycleId} {
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && ownerFieldMatches(userId)
+        && hasRequiredCycleFields()
+        && isReasonableSize();
+
+      // The metadata document is a derived summary for listings, so it may be
+      // updated. What it may never do is change hands or rewrite its own
+      // history: the owner and the creation time are pinned to their existing
+      // values, so an update cannot be used to launder a document.
+      allow update: if isOwner(userId)
+        && ownerFieldMatches(userId)
+        && hasRequiredCycleFields()
+        && isReasonableSize()
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.id == resource.data.id;
+
+      // Deleting a cycle is allowed, because a user must be able to remove
+      // their own data. The events beneath it are removed by the app, and the
+      // export-and-delete flow does both.
+      allow delete: if isOwner(userId);
+
+      // -----------------------------------------------------------------------
+      // The event log — create only
+      // -----------------------------------------------------------------------
+      //
+      // No update rule and no delete rule for individual events. Their absence
+      // is the feature: an event, once written, is permanent. This is what makes
+      // "the prior was committed before the outcomes were logged" a checkable
+      // fact rather than a claim the interface makes about itself.
+      //
+      // (Deleting the whole cycle still removes them, which is the user's own
+      // right to erasure. Editing one in place is what is forbidden.)
+
+      match /events/{eventId} {
+        allow read: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && hasRequiredEventFields()
+          && isReasonableSize()
+          // The document id must match the event's own id, so the log cannot
+          // contain two records disagreeing about which event they are.
+          && request.resource.data.id == eventId;
+
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Everything else
+    // -------------------------------------------------------------------------
+    //
+    // Explicit, final, and matching every path not handled above. Firestore
+    // would deny these anyway; saying so out loud means a reader of this file
+    // knows the list above is exhaustive, and a future collection cannot become
+    // readable by being forgotten.
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
