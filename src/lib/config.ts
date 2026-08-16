@@ -95,11 +95,18 @@ export function readAnthropicKey(): string | null {
 }
 
 /**
- * Which model the assistant uses. Configurable so that the choice can be
- * changed without a code change, with a current, capable default.
+ * Which model the assistant uses.
+ *
+ * The default is the most capable current model. That is a deliberate choice
+ * rather than a default-shaped accident: the assistant's jobs here are
+ * judgement-heavy — reading a methods section for risk of bias, noticing that a
+ * question has no comparison group — and those are exactly the jobs where a
+ * weaker model produces confident, plausible, wrong answers. Since every output
+ * is human-confirmed anyway, the cost of a wrong draft is the user's attention,
+ * which is the most expensive thing in the system.
  */
 export function readAssistantModel(): string {
-  return process.env.UPDRAFT_ASSISTANT_MODEL ?? 'claude-sonnet-5';
+  return process.env.UPDRAFT_ASSISTANT_MODEL ?? 'claude-opus-5';
 }
 
 /** True when the assistant is available. When false, the app uses its fallbacks. */
